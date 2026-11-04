@@ -172,7 +172,7 @@ func (c *Core) verifyManifestRequirement(txdata storeGetter, tlsCert *x509.Certi
 		return "", fmt.Errorf("getting infrastructure iterator: %w", err)
 	}
 
-	if !c.inSimulationMode() {
+	if !constants.IsSimulationMode {
 		if !infraIter.HasNext() {
 			if err := c.qv.Validate(certQuote, tlsCert.Raw, pkg, quote.InfrastructureProperties{}); err != nil {
 				return "", fmt.Errorf("invalid quote: %w", err)

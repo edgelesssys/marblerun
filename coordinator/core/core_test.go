@@ -352,8 +352,10 @@ func TestGetQuote(t *testing.T) {
 			issuer:     stubIssuer{err: assert.AnError},
 			wantErr:    true,
 		},
-		"OE_UNSUPPORTED error is ignored": {
-			issuer: stubIssuer{err: errors.New("OE_UNSUPPORTED")},
+		"OE_UNSUPPORTED depends on build mode": {
+			reportData: []byte("report data"),
+			issuer:     stubIssuer{err: errors.New("OE_UNSUPPORTED")},
+			wantErr:    !constants.IsSimulationMode,
 		},
 	}
 

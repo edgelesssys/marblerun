@@ -23,7 +23,7 @@ helm repo update
 * Otherwise
 
     ```bash
-    helm install marblerun edgeless/marblerun --create-namespace --namespace marblerun --set coordinator.resources=null --set coordinator.simulation=1 --set tolerations=null
+    helm install marblerun edgeless/marblerun --create-namespace --namespace marblerun --set coordinator.resources=null --set coordinator.simulation=true --set tolerations=null
     ```
 
 ## Configuration
@@ -47,6 +47,7 @@ their default values.
 | `coordinator.repository`                     | string         | Name of the container registry to pull the coordinator image from | `"ghcr.io/edgelesssys/marblerun"` |
 | `coordinator.sealDir`                        | string         | Path to the directory used for sealing data. Needs to be consistent with the persisten storage setup | `"/coordinator/data/"` |
 | `coordinator.simulation`                     | bool           | SGX simulation settings, set to `true` if your not running on an SGX capable cluster | `false` |
+| `coordinator.simulationModeHash`             | string         | Digest of the simulation image | `""` |
 | `coordinator.storageClass`                   | string         | Kubernetes [StorageClass](https://kubernetes.io/docs/concepts/storage/storage-classes/) to use for creating the Coordinator PVC. Leave empty to use the default StorageClass | |
 | `coordinator.distributedDeployment`          | bool           | Enable distributed deployment for the coordinator | `false` |
 | `coordinator.storeBackend`                   | string         | Store backend to use for distributed deployment. Only used if `coordinator.distributedDeployment` is set to `true` | `"k8s-secret"` |

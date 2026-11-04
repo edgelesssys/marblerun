@@ -45,7 +45,7 @@ type IntegrationTest struct {
 	TestManifest     manifest.Manifest
 	UpdatedManifest  manifest.Manifest
 	BuildDir         string
-	SimulationFlag   string
+	SimulationMode   bool
 	NoEnclave        bool
 	MeshServerAddr   string
 	ClientServerAddr string
@@ -53,7 +53,7 @@ type IntegrationTest struct {
 }
 
 // New creates a new IntegrationTest.
-func New(t *testing.T, buildDir, simulation string, noenclave bool,
+func New(t *testing.T, buildDir string, simulation, noenclave bool,
 	marbleTestAddr, meshServerAddr, clientServerAddr,
 	testManifest, updatedManifest string,
 ) *IntegrationTest {
@@ -67,7 +67,7 @@ func New(t *testing.T, buildDir, simulation string, noenclave bool,
 
 		Ctx:              ctx,
 		BuildDir:         buildDir,
-		SimulationFlag:   simulation,
+		SimulationMode:   simulation,
 		NoEnclave:        noenclave,
 		MeshServerAddr:   meshServerAddr,
 		ClientServerAddr: clientServerAddr,
@@ -134,9 +134,12 @@ func (c CoordinatorConfig) Cleanup() {
 // The returned func cancels the Coordinator and waits until it exited.
 func (i IntegrationTest) StartCoordinator(ctx context.Context, cfg CoordinatorConfig) func() {
 	var cmd *exec.Cmd
-	if i.NoEnclave {
+	switch {
+	case i.NoEnclave:
 		cmd = exec.CommandContext(ctx, filepath.Join(i.BuildDir, "coordinator-noenclave"))
-	} else {
+	case i.SimulationMode:
+		cmd = exec.CommandContext(ctx, "erthost", filepath.Join(i.BuildDir, "coordinator-enclave-simulation.signed"))
+	default:
 		cmd = exec.CommandContext(ctx, "erthost", filepath.Join(i.BuildDir, "coordinator-enclave.signed"))
 	}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL} // kill if parent dies
@@ -146,7 +149,9 @@ func (i IntegrationTest) StartCoordinator(ctx context.Context, cfg CoordinatorCo
 		MakeEnv(constants.DNSNames, cfg.dnsNames),
 		MakeEnv(constants.SealDir, cfg.SealDir),
 		MakeEnv(constants.DebugLogging, "1"),
-		i.SimulationFlag,
+	}
+	if i.SimulationMode {
+		cmd.Env = append(cmd.Env, MakeEnv("OE_SIMULATION", "1"))
 	}
 	cmd.Env = append(cmd.Env, cfg.extraEnv...)
 	cmdErr := i.StartCommand("coor", cmd)
@@ -281,7 +286,9 @@ func (i IntegrationTest) GetMarbleCmd(ctx context.Context, cfg MarbleConfig) *ex
 		MakeEnv(mconfig.UUIDFile, uuidFile),
 		MakeEnv("EDG_TEST_ADDR", i.MarbleTestAddr),
 		MakeEnv(constants.ClientAddr, i.ClientServerAddr),
-		i.SimulationFlag,
+	}
+	if i.SimulationMode {
+		cmd.Env = append(cmd.Env, MakeEnv("OE_SIMULATION", "1"))
 	}
 	return cmd
 }

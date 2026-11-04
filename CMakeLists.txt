@@ -24,35 +24,17 @@ add_custom_target(
 # Build coordinator
 #
 
-add_custom_target(coordinatorlib
-  COMMAND
-  ${CMAKE_COMMAND} -P ${CMAKE_SOURCE_DIR}/build_with_version.cmake
-  "ertgo" ${PROJECT_VERSION} "${CMAKE_BINARY_DIR}/libcoordinator.a"
-  "main"
-  ${TRIMPATH}
-  WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/cmd/coordinator
-)
-
 add_custom_target(coordinator-noenclave ALL
   COMMAND
   ${CMAKE_COMMAND} -P ${CMAKE_SOURCE_DIR}/build_with_version.cmake
   "go" ${PROJECT_VERSION} "${CMAKE_BINARY_DIR}/coordinator-noenclave"
   "main"
-   ${TRIMPATH}
+  "${TRIMPATH}" "simulation"
   WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/cmd/coordinator
+  VERBATIM
 )
 
-add_executable(coordinator-enclave enclave/main.c)
-add_dependencies(coordinator-enclave coordinatorlib)
 configure_file(${ERT_SYMCRYPT_SO} . COPYONLY)
-
-target_link_libraries(coordinator-enclave
-  openenclave::oeenclave
-  openenclave::oesymcryptprovider
-  openenclave::ertmeshentry
-  ${CMAKE_BINARY_DIR}/libcoordinator.a
-  -Wl,-Bdynamic ${CMAKE_BINARY_DIR}/libsymcrypt.so.103 -Wl,-Bstatic
- )
 
 # Configure coordinator.conf
 set(COORDINATORCONF_DEBUG 1)
@@ -61,23 +43,52 @@ if(PRODUCTION)
 endif()
 configure_file(enclave/coordinator.conf coordinator.conf)
 
-add_custom_command(
-  OUTPUT coordinator-enclave.signed
-  DEPENDS coordinator-enclave ${CMAKE_BINARY_DIR}/coordinator.conf signing-key
-  # Add fips140 verification checksum, which is usually added by the Go linker, which is not used with -buildmode=c-archive
-  COMMAND go run github.com/edgelesssys/goelffips@latest $<TARGET_FILE:coordinator-enclave>
-  # Sign enclave
-  COMMAND openenclave::oesign sign -e $<TARGET_FILE:coordinator-enclave> -c
-          ${CMAKE_BINARY_DIR}/coordinator.conf -k private.pem)
+# Build and sign separate hardware and simulation enclaves.
+foreach(COORDINATOR_SUFFIX IN ITEMS "" "-simulation")
+  set(COORDINATOR_BUILD_TAGS "")
+  if(COORDINATOR_SUFFIX STREQUAL "-simulation")
+    set(COORDINATOR_BUILD_TAGS simulation)
+  endif()
 
-# Create config for remote attestation
-add_custom_command(
-  OUTPUT coordinator-config.json
-  DEPENDS coordinator-enclave.signed
-  COMMAND openenclave::oesign eradump -e coordinator-enclave.signed > coordinator-config.json
-)
+  add_custom_target(coordinatorlib${COORDINATOR_SUFFIX}
+    COMMAND
+    ${CMAKE_COMMAND} -P ${CMAKE_SOURCE_DIR}/build_with_version.cmake
+    "ertgo" ${PROJECT_VERSION} "${CMAKE_BINARY_DIR}/libcoordinator${COORDINATOR_SUFFIX}.a"
+    "main"
+    "${TRIMPATH}" "${COORDINATOR_BUILD_TAGS}"
+    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/cmd/coordinator
+    VERBATIM
+  )
 
-add_custom_target(sign-coordinator ALL DEPENDS coordinator-enclave.signed coordinator-config.json)
+  add_executable(coordinator-enclave${COORDINATOR_SUFFIX} enclave/main.c)
+  add_dependencies(coordinator-enclave${COORDINATOR_SUFFIX} coordinatorlib${COORDINATOR_SUFFIX})
+
+  target_link_libraries(coordinator-enclave${COORDINATOR_SUFFIX}
+    openenclave::oeenclave
+    openenclave::oesymcryptprovider
+    openenclave::ertmeshentry
+    ${CMAKE_BINARY_DIR}/libcoordinator${COORDINATOR_SUFFIX}.a
+    -Wl,-Bdynamic ${CMAKE_BINARY_DIR}/libsymcrypt.so.103 -Wl,-Bstatic
+   )
+
+  add_custom_command(
+    OUTPUT coordinator-enclave${COORDINATOR_SUFFIX}.signed
+    DEPENDS coordinator-enclave${COORDINATOR_SUFFIX} ${CMAKE_BINARY_DIR}/coordinator.conf signing-key
+    # Add fips140 verification checksum, which is usually added by the Go linker, which is not used with -buildmode=c-archive
+    COMMAND go run github.com/edgelesssys/goelffips@latest $<TARGET_FILE:coordinator-enclave${COORDINATOR_SUFFIX}>
+    # Sign enclave
+    COMMAND openenclave::oesign sign -e $<TARGET_FILE:coordinator-enclave${COORDINATOR_SUFFIX}> -c
+            ${CMAKE_BINARY_DIR}/coordinator.conf -k private.pem)
+
+  # Create config for remote attestation
+  add_custom_command(
+    OUTPUT coordinator-config${COORDINATOR_SUFFIX}.json
+    DEPENDS coordinator-enclave${COORDINATOR_SUFFIX}.signed
+    COMMAND openenclave::oesign eradump -e coordinator-enclave${COORDINATOR_SUFFIX}.signed > coordinator-config${COORDINATOR_SUFFIX}.json
+  )
+
+  add_custom_target(sign-coordinator${COORDINATOR_SUFFIX} ALL DEPENDS coordinator-enclave${COORDINATOR_SUFFIX}.signed coordinator-config${COORDINATOR_SUFFIX}.json)
+endforeach()
 
 #
 # Build marble-injector

@@ -67,7 +67,13 @@ Here's how to run the Coordinator and test Marbles.
 ### Run the Coordinator
 
 ```bash
-OE_SIMULATION=1 erthost build/coordinator-enclave.signed
+erthost build/coordinator-enclave.signed
+```
+
+On systems without SGX hardware, run the simulation mode binary:
+
+```bash
+OE_SIMULATION=1 erthost build/coordinator-enclave-simulation.signed
 ```
 
 The Coordinator starts with the following default values. You can set your desired configuration by setting the environment variables.
@@ -236,6 +242,13 @@ You can build the Docker image of the Coordinator by providing a signing key:
 ```bash
 openssl genrsa -out private.pem -3 3072
 DOCKER_BUILDKIT=1 docker build --secret id=signingkey,src=private.pem --tag ghcr.io/edgelesssys/marblerun/coordinator - < dockerfiles/Dockerfile.coordinator
+```
+
+The default target, `release`, requires SGX hardware. Build the simulation image
+with the separate `simulation` target:
+
+```bash
+DOCKER_BUILDKIT=1 docker build --secret id=signingkey,src=private.pem --target simulation --tag ghcr.io/edgelesssys/marblerun/coordinator-simulation - < dockerfiles/Dockerfile.coordinator
 ```
 
 You can build the Docker image of the marble-injector as follows:

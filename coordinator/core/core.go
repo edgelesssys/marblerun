@@ -188,11 +188,6 @@ func NewCore(
 	return c, err
 }
 
-// inSimulationMode returns true if we operate in OE_SIMULATION mode.
-func (c *Core) inSimulationMode() bool {
-	return len(c.quote) == 0
-}
-
 // GetTLSConfig gets the core's TLS configuration.
 func (c *Core) GetTLSConfig() (*tls.Config, error) {
 	return &tls.Config{
@@ -270,24 +265,22 @@ func (c *Core) GetQuote(reportData []byte) ([]byte, error) {
 	}
 	c.log.Debug("Generating new quote for report data")
 	quote, err := c.qi.Issue(reportData)
-	if err != nil && err.Error() != "OE_UNSUPPORTED" {
+	if err != nil && !(constants.IsSimulationMode && err.Error() == "OE_UNSUPPORTED") {
 		return nil, QuoteError{err}
 	}
 	return quote, nil
 }
 
 // GenerateQuote generates a quote for the Coordinator using the given certificate.
-// If no quote can be generated due to the system not supporting SGX, no error is returned,
-// and the Coordinator proceeds to run in simulation mode.
+// Simulation builds tolerate OE_UNSUPPORTED and store an empty quote.
+// Hardware builds return all quote generation errors.
 func (c *Core) GenerateQuote(cert []byte) error {
 	c.log.Info("Generating quote")
 	quote, err := c.qi.Issue(cert)
 	if err != nil {
-		if err.Error() == "OE_UNSUPPORTED" {
-			c.log.Warn("Failed to get quote. Proceeding in simulation mode.", zap.Error(err))
-			// If we run in SimulationMode we get OE_UNSUPPORTED error here
-			// For testing purpose we do not want to just fail here
-			// Instead we store an empty quote that will make it transparent to the client that the integrity of the mesh can not be guaranteed.
+		if constants.IsSimulationMode && err.Error() == "OE_UNSUPPORTED" {
+			c.log.Warn("Quote unavailable in simulation build.", zap.Error(err))
+			c.quote = nil
 			return nil
 		}
 		return QuoteError{err}

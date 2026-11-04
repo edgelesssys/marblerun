@@ -7,7 +7,6 @@ SPDX-License-Identifier: BUSL-1.1
 package main
 
 import (
-	"bytes"
 	"context"
 	"crypto/fips140"
 	"encoding/binary"
@@ -96,9 +95,7 @@ func run(log *zap.Logger, validator quote.Validator, issuer quote.Issuer, sealDi
 	log.Info("Creating the Core object")
 	co, err := core.NewCore(dnsNames, validator, issuer, store, rec, log, promFactoryPtr, eventlog)
 	if err != nil {
-		if _, ok := err.(core.QuoteError); !ok || !isDevMode() {
-			log.Fatal("Cannot create Coordinator core", zap.Error(err))
-		}
+		log.Fatal("Cannot create Coordinator core", zap.Error(err))
 	}
 
 	// Add quote generator to store so instances regenerate their quotes depending on loaded state
@@ -152,10 +149,6 @@ func run(log *zap.Logger, validator quote.Validator, issuer quote.Issuer, sealDi
 	}
 }
 
-func isDevMode() bool {
-	return util.Getenv(constants.DevMode, constants.DevModeDefault) == "1"
-}
-
 func setUpStore(backend string, sealer seal.Sealer, sealDir string, qv quote.Validator, qi quote.Issuer, log *zap.Logger) (store.Store, keyDistributor, hsmEnabler) {
 	var store store.Store
 	var keyDistributor keyDistributor
@@ -198,7 +191,7 @@ func setUpStore(backend string, sealer seal.Sealer, sealDir string, qv quote.Val
 
 		// Get SGX instance properties
 		var instanceProperties quote.PackageProperties
-		if isSimulationMode() {
+		if constants.IsSimulationMode {
 			log.Info("Running in simulation mode")
 		} else {
 			log.Info("Getting remote report for this instance to determine instance properties and TCB status")
@@ -255,14 +248,6 @@ func setUpStore(backend string, sealer seal.Sealer, sealDir string, qv quote.Val
 	}
 
 	return store, keyDistributor, hsmEnabler
-}
-
-func isSimulationMode() bool {
-	id, err := enclave.GetSealKeyID()
-	if err != nil {
-		return false
-	}
-	return bytes.Equal(id, make([]byte, 16))
 }
 
 type keyDistributor interface {

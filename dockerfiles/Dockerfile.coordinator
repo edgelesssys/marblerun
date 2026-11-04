@@ -38,14 +38,16 @@ RUN --mount=type=secret,id=signingkey,dst=/mrbuild/private.pem,required=true \
 FROM scratch AS export
 COPY --from=build \
   /mrbuild/coordinator-enclave.signed \
+  /mrbuild/coordinator-enclave-simulation.signed \
   /mrbuild/coordinator-config.json \
+  /mrbuild/coordinator-config-simulation.json \
   /mrbuild/coordinator-noenclave \
   /opt/edgelessrt/bin/erthost \
   /
 COPY --from=build /mrbuild/marblerun /marblerun-ubuntu-22.04
 
-# the coordinator container image
-FROM ubuntu:jammy-20261110 AS release
+# Shared runtime for the Coordinator container images.
+FROM ubuntu:jammy-20261110 AS release-base
 ARG PSW_VERSION=2.30.101.1-jammy1
 ARG DCAP_VERSION=1.27.101.1-jammy1
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libcurl4 wget \
@@ -63,8 +65,18 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
   libsgx-dcap-default-qpl=$DCAP_VERSION \
   && apt-get purge -y wget && apt-get autoremove -y && apt-get clean -y
 
-COPY --from=build /mrbuild/coordinator-enclave.signed /mrbuild/libsymcrypt.so.103 /mrbuild/coordinator-config.json /marblerun/dockerfiles/start.sh /
+COPY --from=build /mrbuild/libsymcrypt.so.103 /marblerun/dockerfiles/start.sh /
 COPY --from=build /opt/edgelessrt/bin/erthost /opt/edgelessrt/bin/
 RUN chgrp -R 0 /usr/lib/ && chmod -R g=u /usr/lib/
 ENV PATH=${PATH}:/opt/edgelessrt/bin
 ENTRYPOINT ["/start.sh"]
+
+FROM release-base AS simulation
+COPY --from=build /mrbuild/coordinator-enclave-simulation.signed /mrbuild/coordinator-config-simulation.json /
+RUN ln -s /coordinator-enclave-simulation.signed /coordinator-enclave.signed
+ENV OE_SIMULATION=1
+
+# Keep the hardware image as the default target.
+FROM release-base AS release
+COPY --from=build /mrbuild/coordinator-enclave.signed /mrbuild/coordinator-config.json /
+ENV OE_SIMULATION=0

@@ -55,15 +55,15 @@ jobs:
       - name: Build with fakestore
         run: |
           cmake ..
-          COORDINATOR_BUILD_TAGS=fakestore make sign-coordinator sign-marble-test
-          grep 'fake k8s store' coordinator-enclave.signed  # verify that fakestore is enabled
+          COORDINATOR_BUILD_TAGS=fakestore make sign-coordinator sign-coordinator-simulation sign-marble-test
+          grep 'fake k8s store' coordinator-enclave-simulation.signed  # verify that fakestore is enabled
         working-directory: build_fakestore
 
       - name: Build with fakehsm
         run: |
           cmake ..
-          COORDINATOR_BUILD_TAGS=fakehsm make sign-coordinator sign-marble-test
-          grep 'built with fake hsm' coordinator-enclave.signed  # verify that fakehsm is enabled
+          COORDINATOR_BUILD_TAGS=fakehsm make sign-coordinator sign-coordinator-simulation sign-marble-test
+          grep 'built with fake hsm' coordinator-enclave-simulation.signed  # verify that fakehsm is enabled
         working-directory: build_fakehsm
 
       - name: Integration test

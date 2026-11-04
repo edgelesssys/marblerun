@@ -66,8 +66,6 @@ spec:
               {{ if .Values.coordinator.hostname }}{{ .Values.coordinator.hostname }},{{ end }}{{ join "," $allDnsNames }}
           - name: EDG_COORDINATOR_SEAL_DIR
             value: "{{ .Values.coordinator.sealDir }}"
-          - name: OE_SIMULATION
-            value: {{ if .Values.coordinator.simulation }}"1"{{ else }}"0"{{ end }}
           {{- with .Values.coordinator.azureCredentials }}
           {{- if and (not .enableWorkloadIdentity) (or .secretName (and .clientID .tenantID .clientSecret )) }}
           - name: EDG_AZURE_CLIENT_ID
@@ -112,7 +110,11 @@ spec:
             value: "1"
           {{- end }}
           name: coordinator
+          {{- if .Values.coordinator.simulation }}
+          image: "{{ .Values.coordinator.repository }}/{{ .Values.coordinator.image }}-simulation:{{ .Values.coordinator.version }}@{{ .Values.coordinator.simulationModeHash }}"
+          {{- else }}
           image: "{{ .Values.coordinator.repository }}/{{ .Values.coordinator.image }}:{{ .Values.coordinator.version }}@{{ .Values.coordinator.hash }}"
+          {{- end }}
           imagePullPolicy: {{ .Values.coordinator.pullPolicy }}
           livenessProbe:
             httpGet:
