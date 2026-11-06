@@ -66,14 +66,14 @@ func VerifyCoordinator(ctx context.Context, endpoint string, opts VerifyOptions)
 		args = []string{"nonce", nonce}
 	}
 
-	resp, err := client.Get(ctx, rest.V2API+rest.QuoteEndpoint, http.NoBody, args...)
+	resp, peerCertChain, err := client.GetWithCertChain(ctx, rest.V2API+rest.QuoteEndpoint, http.NoBody, args...)
 	if rest.IsNotAllowedErr(err) {
 		// Nonce is only supported in v2 API
 		if len(opts.Nonce) > 0 {
 			return nil, nil, nil, errors.New("using custom nonce requires /api/v2, but the Coordinator does not support /api/v2")
 		}
 		// Fall back to v1 API
-		resp, err = client.Get(ctx, rest.QuoteEndpoint, http.NoBody)
+		resp, peerCertChain, err = client.GetWithCertChain(ctx, rest.QuoteEndpoint, http.NoBody)
 	}
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("retrieving Coordinator quote: %w", err)
@@ -90,6 +90,26 @@ func VerifyCoordinator(ctx context.Context, endpoint string, opts VerifyOptions)
 	rootCert, intermediateCert, err = util.CoordinatorCertChainFromPEM([]byte(response.Cert))
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("parsing Coordinator certificate chain: %w", err)
+	}
+
+	// The Coordinator serves its root certificate directly as its TLS certificate.
+	if len(peerCertChain) == 0 {
+		return nil, nil, nil, errors.New("missing Coordinator TLS certificate")
+	}
+	if !peerCertChain[0].Equal(rootCert) {
+		return nil, nil, nil, errors.New("Coordinator TLS certificate does not match the root certificate in the quote response")
+	}
+	if !intermediateCert.BasicConstraintsValid || !intermediateCert.IsCA || intermediateCert.KeyUsage&x509.KeyUsageCertSign == 0 {
+		return nil, nil, nil, errors.New("Coordinator intermediate certificate is not a certificate-signing CA")
+	}
+	roots := x509.NewCertPool()
+	roots.AddCert(rootCert)
+	_, err = intermediateCert.Verify(x509.VerifyOptions{
+		Roots:     roots,
+		KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	})
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("verifying Coordinator certificate chain: %w", err)
 	}
 
 	// Return early if no quote verification should be performed
@@ -541,6 +561,7 @@ func VerifySignedQuote(trustedRoot *x509.Certificate, sgxQuote []byte, signature
 // VerifyOptions specifies how to verify the remote attestation of a Coordinator instances.
 type VerifyOptions struct {
 	// InsecureSkipVerify disables verification of the Coordinator's attestation statement.
+	// TLS certificate matching and certificate chain validation are still performed.
 	// WARNING: This IS insecure and should only be used for testing purposes.
 	InsecureSkipVerify bool `json:"InsecureSkipVerify"`
 
