@@ -90,6 +90,9 @@ func TestActivate(t *testing.T) {
 	// try to activate another first backend
 	spawner.newMarble(t, "backendFirst", "Azure", uuid.New(), false)
 
+	// try to activate with all-zero UUID
+	spawner.newMarble(t, "frontend", "Azure", uuid.Nil, false)
+
 	// activate 10 other backend
 	pickInfra := func(i int) string {
 		if i&1 == 0 {
