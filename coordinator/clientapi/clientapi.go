@@ -233,6 +233,18 @@ func (a *ClientAPI) GetSecrets(ctx context.Context, requestedSecrets []string, c
 		return nil, err
 	}
 
+	txdata, rollback, _, err := wrapper.WrapTransaction(ctx, a.txHandle)
+	if err != nil {
+		return nil, err
+	}
+	defer rollback()
+
+	currentUser, err := revalidateUser(txdata, client)
+	if err != nil {
+		return nil, err
+	}
+	client = currentUser
+
 	// verify user is allowed to read the requested secrets
 	if !client.IsGranted(user.NewPermission(user.PermissionReadSecret, requestedSecrets)) {
 		a.log.Warn(
@@ -241,12 +253,6 @@ func (a *ClientAPI) GetSecrets(ctx context.Context, requestedSecrets []string, c
 		)
 		return nil, fmt.Errorf("user %s is not allowed to read one or more secrets of: %v", client.Name(), requestedSecrets)
 	}
-
-	txdata, rollback, _, err := wrapper.WrapTransaction(ctx, a.txHandle)
-	if err != nil {
-		return nil, err
-	}
-	defer rollback()
 
 	secrets := make(map[string]manifest.Secret)
 	for _, requestedSecret := range requestedSecrets {
@@ -539,6 +545,19 @@ func (a *ClientAPI) UpdateManifest(ctx context.Context, rawUpdateManifest []byte
 		return nil, nil, 0, err
 	}
 
+	wrapper, rollback, commit, err := dwrapper.WrapTransaction(ctx, a.txHandle)
+	if err != nil {
+		a.log.Error("UpdateManifest: Failed to initialize store transaction", zap.Error(err))
+		return nil, nil, 0, err
+	}
+	defer rollback()
+
+	currentUser, err := revalidateUser(wrapper, updater)
+	if err != nil {
+		return nil, nil, 0, err
+	}
+	updater = currentUser
+
 	// Check if the user is allowed to update the entire manifest
 	if !updater.IsGranted(user.NewPermission(user.PermissionUpdateManifest, []string{})) {
 		a.log.Error("UpdateManifest: User is not allowed to update the complete manifest", zap.String("user", updater.Name()))
@@ -550,13 +569,6 @@ func (a *ClientAPI) UpdateManifest(ctx context.Context, rawUpdateManifest []byte
 		a.log.Error("UpdateManifest: Invalid manifest", zap.Error(err))
 		return nil, nil, 0, fmt.Errorf("invalid manifest: %w", err)
 	}
-
-	wrapper, rollback, commit, err := dwrapper.WrapTransaction(ctx, a.txHandle)
-	if err != nil {
-		a.log.Error("UpdateManifest: Failed to initialize store transaction", zap.Error(err))
-		return nil, nil, 0, err
-	}
-	defer rollback()
 
 	currentManifest, err := wrapper.GetManifest()
 	if err != nil {
@@ -663,6 +675,18 @@ func (a *ClientAPI) updateManifest(ctx context.Context, rawUpdateManifest []byte
 		return nil, 0, fmt.Errorf("unmarshaling update manifest: %w", err)
 	}
 
+	txdata, rollback, commit, err := wrapper.WrapTransaction(ctx, a.txHandle)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rollback()
+
+	currentUser, err := revalidateUser(txdata, updater)
+	if err != nil {
+		return nil, 0, err
+	}
+	updater = currentUser
+
 	// verify updater is allowed to commit the update
 	var wantedPackages []string
 	for pkg := range updateManifest.Packages {
@@ -671,12 +695,6 @@ func (a *ClientAPI) updateManifest(ctx context.Context, rawUpdateManifest []byte
 	if !updater.IsGranted(user.NewPermission(user.PermissionUpdatePackage, wantedPackages)) {
 		return nil, 0, fmt.Errorf("user %s is not allowed to update one or more packages of %v", updater.Name(), wantedPackages)
 	}
-
-	txdata, rollback, commit, err := wrapper.WrapTransaction(ctx, a.txHandle)
-	if err != nil {
-		return nil, 0, err
-	}
-	defer rollback()
 
 	currentPackages := make(map[string]quote.PackageProperties)
 	for pkgName := range updateManifest.Packages {
@@ -820,6 +838,8 @@ func (a *ClientAPI) VerifyMarble(ctx context.Context, clientCert *x509.Certifica
 }
 
 // VerifyUser checks if a given client certificate matches the admin certificates specified in the manifest.
+// The returned user is a snapshot and must be revalidated in the transaction of
+// any subsequent protected operation before checking permissions.
 func (a *ClientAPI) VerifyUser(ctx context.Context, clientCert *x509.Certificate) (*user.User, error) {
 	txdata, rollback, _, err := wrapper.WrapTransaction(ctx, a.txHandle)
 	if err != nil {
@@ -850,6 +870,25 @@ func (a *ClientAPI) VerifyUser(ctx context.Context, clientCert *x509.Certificate
 	return nil, errors.New("client certificate did not match any MarbleRun users")
 }
 
+// revalidateUser checks a previously authenticated [user.User] against the current transaction.
+func revalidateUser(tx interface {
+	GetUser(string) (*user.User, error)
+}, authenticated *user.User,
+) (*user.User, error) {
+	if authenticated == nil || authenticated.Certificate() == nil {
+		return nil, errors.New("missing authenticated user certificate")
+	}
+
+	current, err := tx.GetUser(authenticated.Name())
+	if err != nil {
+		return nil, fmt.Errorf("reloading authenticated user %q: %w", authenticated.Name(), err)
+	}
+	if !current.Certificate().Equal(authenticated.Certificate()) {
+		return nil, fmt.Errorf("user %q certificate changed since authentication", authenticated.Name())
+	}
+	return current, nil
+}
+
 // WriteSecrets allows a user to set certain user-defined secrets for the Coordinator.
 func (a *ClientAPI) WriteSecrets(ctx context.Context, userSecrets map[string]manifest.UserSecret, updater *user.User) (err error) {
 	a.log.Info("WriteSecrets called", zap.String("user", updater.Name()))
@@ -870,6 +909,12 @@ func (a *ClientAPI) WriteSecrets(ctx context.Context, userSecrets map[string]man
 		return err
 	}
 	defer rollback()
+
+	currentUser, err := revalidateUser(txdata, updater)
+	if err != nil {
+		return err
+	}
+	updater = currentUser
 
 	// validate and parse new secrets
 	secretMeta, err := txdata.GetSecretMap()

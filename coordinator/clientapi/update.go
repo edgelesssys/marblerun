@@ -56,12 +56,21 @@ type secretGetter interface {
 }
 
 // AcknowledgePendingUpdate adds the user to the list of acknowledgments and returns a list of missing acknowledgments.
-func (a *ClientAPI) AcknowledgePendingUpdate(ctx context.Context, rawUpdateManifest []byte, user *user.User) (map[string][]byte, []string, int, error) {
+func (a *ClientAPI) AcknowledgePendingUpdate(ctx context.Context, rawUpdateManifest []byte, updater *user.User) (map[string][]byte, []string, int, error) {
 	wrapper, rollback, commit, err := dwrapper.WrapTransaction(ctx, a.txHandle)
 	if err != nil {
 		return nil, nil, -1, err
 	}
 	defer rollback()
+
+	currentUser, err := revalidateUser(wrapper, updater)
+	if err != nil {
+		return nil, nil, -1, err
+	}
+	updater = currentUser
+	if !updater.IsGranted(user.NewPermission(user.PermissionUpdateManifest, nil)) {
+		return nil, nil, -1, fmt.Errorf("user %s is not allowed to acknowledge the manifest update", updater.Name())
+	}
 
 	pendingUpdate, err := wrapper.GetPendingUpdate()
 	if err != nil {
@@ -71,7 +80,7 @@ func (a *ClientAPI) AcknowledgePendingUpdate(ctx context.Context, rawUpdateManif
 		return nil, nil, -1, err
 	}
 
-	if err := pendingUpdate.AddAcknowledgment(rawUpdateManifest, user.Name()); err != nil {
+	if err := pendingUpdate.AddAcknowledgment(rawUpdateManifest, updater.Name()); err != nil {
 		return nil, nil, -1, err
 	}
 
@@ -83,7 +92,7 @@ func (a *ClientAPI) AcknowledgePendingUpdate(ctx context.Context, rawUpdateManif
 	a.updateLog.Reset()
 	a.updateLog.Info(
 		"Complete Manifest update acknowledged by user",
-		zap.String("user", user.Name()),
+		zap.String("user", updater.Name()),
 		zap.Int("missingAcknowledgments", missingAcks),
 		zap.Strings("missingUsers", missingUsers),
 		zap.String("manifestFingerprint", pendingUpdate.ManifestFingerprint()),
@@ -95,7 +104,7 @@ func (a *ClientAPI) AcknowledgePendingUpdate(ctx context.Context, rawUpdateManif
 		return nil, nil, -1, fmt.Errorf("committing store transaction: %w", err)
 	}
 
-	a.log.Info("Received update acknowledgement", zap.String("user", user.Name()), zap.Int("missingAcknowledgments", missingAcks), zap.Strings("missingUsers", missingUsers))
+	a.log.Info("Received update acknowledgement", zap.String("user", updater.Name()), zap.Int("missingAcknowledgments", missingAcks), zap.Strings("missingUsers", missingUsers))
 	if missingAcks > 0 {
 		return nil, missingUsers, missingAcks, nil
 	}
@@ -304,6 +313,12 @@ func (a *ClientAPI) CancelPendingUpdate(ctx context.Context, updater *user.User)
 		return err
 	}
 	defer rollback()
+
+	currentUser, err := revalidateUser(wrapper, updater)
+	if err != nil {
+		return err
+	}
+	updater = currentUser
 
 	// Check if the user is allowed to cancel the manifest update
 	if !updater.IsGranted(user.NewPermission(user.PermissionUpdateManifest, []string{})) {
