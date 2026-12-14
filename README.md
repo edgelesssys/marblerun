@@ -2,10 +2,6 @@
 
 ![logo](assets/marblerun-logo.svg)
 
-[![GitHub Actions Status][github-actions-badge]][github-actions]
-[![Go Report Card][go-report-card-badge]][go-report-card]
-[![PkgGoDev][go-pkg-badge]][go-pkg]
-
 [MarbleRun][marblerunsh] is a framework for creating distributed confidential-computing apps.
 
 Build your confidential microservices with [EGo][ego] or another [runtime](#supported-runtimes), distribute them with Kubernetes on an SGX-enabled cluster, and let MarbleRun take care of the rest. Deploy end-to-end secure and verifiable AI pipelines or crunch on sensitive big data in the cloud.
@@ -90,12 +86,6 @@ The popular [Linkerd][linkerd] service mesh uses the simple and scalable *emojiv
 [ego]: https://github.com/edgelesssys/ego
 [emojivoto]: https://github.com/edgelesssys/emojivoto
 [getting-started]: https://docs.edgeless.systems/marblerun/getting-started/quickstart
-[github-actions]: https://github.com/edgelesssys/marblerun/actions
-[github-actions-badge]: https://github.com/edgelesssys/marblerun/workflows/Unit%20Tests/badge.svg
-[go-pkg]: https://pkg.go.dev/github.com/edgelesssys/marblerun
-[go-pkg-badge]: https://pkg.go.dev/badge/github.com/edgelesssys/marblerun
-[go-report-card]: https://goreportcard.com/report/github.com/edgelesssys/marblerun
-[go-report-card-badge]: https://goreportcard.com/badge/github.com/edgelesssys/marblerun
 [gramine]: https://github.com/gramineproject/gramine
 [linkerd]: https://linkerd.io
 [marblerunsh]: https://marblerun.sh
