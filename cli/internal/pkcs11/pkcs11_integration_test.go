@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eclipse-keypont/crypto11"
+	"github.com/eclipse-keypont/crypto11/v2"
 	"github.com/edgelesssys/marblerun/util"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
