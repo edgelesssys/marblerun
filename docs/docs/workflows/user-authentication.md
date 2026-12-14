@@ -21,17 +21,20 @@ marblerun --cert admin_certificate.pem --key admin_private.pem [COMMAND]
 ## PKCS #11-based authentication
 
 The MarbleRun CLI supports authentication with private keys stored in a PKCS #11-compatible device.
-To load client credentials using PKCS #11, you must provide a [PKCS #11 config file](https://pkg.go.dev/github.com/eclipse-keypont/crypto11@v1.6.5#Config), which specifies how to access the PKCS #11 token.
+To load client credentials using PKCS #11, you must provide a [PKCS #11 config file](https://pkg.go.dev/github.com/eclipse-keypont/crypto11/v2@v2.0.0#Config), which specifies how to access the PKCS #11 token.
 Additionally, you must provide the ID and/or label of the private key and certificate to the CLI.
 
 The PKCS #11 config file is a JSON file that should specify the following fields:
 
-- `Path` (string) - The full path to the PKCS #11 shared library.
+- `Path` (string) - The absolute path to the PKCS #11 shared library.
 - `Pin` (string) - The PIN (password) to access the token.
+  When authenticating to the token with a PIN, the private-key must have `CKA_PRIVATE=true` set.
 - One of:
   - `TokenSerial` (string) - Serial number of the token to use.
   - `TokenLabel` (string) - Label of the token to use.
   - `SlotNumber` (int) - Number of the slot containing the token to use.
+
+The config file must be owned by the current user or root and must not be group- or world-writable.
 
 The following shows an example for authenticating with a key and certificate stored in a token with the label `marblerun-token`:
 

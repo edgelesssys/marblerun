@@ -87,16 +87,11 @@ func LoadRSAPrivateKey(pkcs11ConfigPath string, keyID, keyLabel string) (signer 
 		keyLabelBytes = []byte(keyLabel)
 	}
 
-	privK, err := loadPrivateKey(pkcs11, keyIDBytes, keyLabelBytes)
+	signer, err = pkcs11.FindRSAKeyPair(keyIDBytes, keyLabelBytes)
 	if err != nil {
 		return nil, nil, err
 	}
-
-	signer, ok := privK.(crypto11.SignerDecrypter)
-	if !ok {
-		return nil, nil, errors.New("loaded private key does not support decryption")
-	}
-	return signer, pkcs11.Close, err
+	return signer, pkcs11.Close, nil
 }
 
 func loadPrivateKey(pkcs11 *crypto11.Context, id, label []byte) (crypto.Signer, error) {
