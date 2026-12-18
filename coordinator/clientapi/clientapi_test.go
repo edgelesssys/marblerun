@@ -245,7 +245,7 @@ func TestGetManifestSignature(t *testing.T) {
 
 func TestGetSecrets(t *testing.T) {
 	newUserWithPermissions := func(name string, secretNames ...string) *user.User {
-		u := user.NewUser(name, nil)
+		u := user.NewUser(name, mustParseCert(t, test.AdminCert))
 		u.Assign(user.NewPermission(user.PermissionReadSecret, secretNames))
 		return u
 	}
@@ -350,6 +350,12 @@ func TestGetSecrets(t *testing.T) {
 				core:     tc.core,
 				log:      log,
 			}
+
+			tx, rollback, commit, err := wrapper.WrapTransaction(context.Background(), tc.store)
+			require.NoError(err)
+			defer rollback()
+			require.NoError(tx.PutUser(tc.user))
+			require.NoError(commit(context.Background()))
 
 			storedSecrets := testutil.GetSecretMap(t, tc.store)
 

@@ -17,13 +17,8 @@ import (
 
 // New creates a new [*zap.Logger].
 func New() (*zap.Logger, error) {
-	var cfg zap.Config
-	if util.Getenv(constants.DevMode, constants.DevModeDefault) == "1" {
-		cfg = zap.NewDevelopmentConfig()
-	} else {
-		cfg = zap.NewProductionConfig()
-		cfg.DisableStacktrace = true // Disable stacktraces in production
-	}
+	cfg := zap.NewProductionConfig()
+	cfg.DisableStacktrace = true
 
 	if util.Getenv(constants.DebugLogging, constants.DebugLoggingDefault) == "1" {
 		cfg.Level = zap.NewAtomicLevelAt(zap.DebugLevel)

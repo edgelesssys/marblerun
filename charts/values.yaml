@@ -64,6 +64,7 @@ coordinator:
   pullPolicy: IfNotPresent
   version: v1.9.4
   hash: sha256:39b2a3cff044c48e64291a99a31eb58b76f85df22217caea921057349cca2971
+  simulationModeHash: ""
 
   # Environment configuration for the coordinator control-plane
   # meshServerPort needs to be configured to the same port as in the data-plane marbles
@@ -76,7 +77,7 @@ coordinator:
   hostname: ""
   # SEAL_DIR needs to be set according to persistent storage
   sealDir: "/coordinator/data/"
-  # OE_SIMULATION needs be set to "1" when running on systems without SGX1+FLC capabilities
+  # Select the coordinator-simulation image for systems without SGX1+FLC capabilities.
   simulation: false
   # Enable debug logging in the coordinator
   debugLogging: false

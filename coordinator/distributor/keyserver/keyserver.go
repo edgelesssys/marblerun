@@ -15,6 +15,7 @@ import (
 	"net"
 
 	"github.com/edgelesssys/ego/enclave"
+	"github.com/edgelesssys/marblerun/coordinator/constants"
 	"github.com/edgelesssys/marblerun/coordinator/distributor/keyserver/keypb"
 	"github.com/edgelesssys/marblerun/coordinator/quote"
 	"github.com/edgelesssys/marblerun/coordinator/seal"
@@ -55,7 +56,7 @@ func (s *KeyServer) Run(key []byte, port string) error {
 	// Create the TLS credentials
 	// We require any client certificate to be present for quote validation
 	tlsCfg := &tls.Config{}
-	if !s.properties.Equal(quote.PackageProperties{}) { // not in simulation mode?
+	if !constants.IsSimulationMode {
 		var err error
 		tlsCfg, err = enclave.CreateAttestationServerTLSConfig()
 		if err != nil {

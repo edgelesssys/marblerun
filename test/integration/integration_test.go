@@ -43,7 +43,6 @@ var (
 	simulationMode                                   = flag.Bool("s", false, "Execute test in simulation mode (without real quoting)")
 	noenclave                                        = flag.Bool("noenclave", false, "Do not run with erthost")
 	meshServerAddr, clientServerAddr, marbleTestAddr string
-	simFlag                                          string
 )
 
 func TestMain(m *testing.M) {
@@ -53,12 +52,6 @@ func TestMain(m *testing.M) {
 	}
 	if _, err := os.Stat(*buildDir); err != nil {
 		log.Fatalln(err)
-	}
-
-	if *simulationMode {
-		simFlag = framework.MakeEnv("OE_SIMULATION", "1")
-	} else {
-		simFlag = framework.MakeEnv("OE_SIMULATION", "0")
 	}
 
 	// get unused ports
@@ -628,7 +621,7 @@ func TestMultiPartyRecoveryRestoreKey(t *testing.T) {
 
 	log.Println("Testing multi-party recovery, restore the seal key with two secrets...")
 
-	f := framework.New(t, *buildDir, simFlag, *noenclave, marbleTestAddr, meshServerAddr, clientServerAddr, test.IntegrationMultiPartyManifestJSON, test.IntegrationMultiPartyManifestJSON)
+	f := framework.New(t, *buildDir, *simulationMode, *noenclave, marbleTestAddr, meshServerAddr, clientServerAddr, test.IntegrationMultiPartyManifestJSON, test.IntegrationMultiPartyManifestJSON)
 
 	cfg := framework.NewCoordinatorConfig()
 	defer cfg.Cleanup()
@@ -678,7 +671,7 @@ func TestMultiPartyRecoveryReset(t *testing.T) {
 	var multiPartyRecoveryManifest manifest.Manifest
 	require.NoError(json.Unmarshal([]byte(test.IntegrationMultiPartyManifestJSON), &multiPartyRecoveryManifest))
 
-	f := framework.New(t, *buildDir, simFlag, *noenclave, marbleTestAddr, meshServerAddr, clientServerAddr, test.IntegrationMultiPartyManifestJSON, test.IntegrationMultiPartyManifestJSON)
+	f := framework.New(t, *buildDir, *simulationMode, *noenclave, marbleTestAddr, meshServerAddr, clientServerAddr, test.IntegrationMultiPartyManifestJSON, test.IntegrationMultiPartyManifestJSON)
 
 	cfg := framework.NewCoordinatorConfig()
 	defer cfg.Cleanup()
@@ -705,7 +698,7 @@ func TestRecoveryEncryptedRecoverySecret(t *testing.T) {
 
 	log.Println("Testing recovery with encrypted recovery secrets...")
 
-	f := framework.New(t, *buildDir, simFlag, *noenclave, marbleTestAddr, meshServerAddr, clientServerAddr, test.IntegrationMultiPartyManifestJSON, test.IntegrationMultiPartyManifestJSON)
+	f := framework.New(t, *buildDir, *simulationMode, *noenclave, marbleTestAddr, meshServerAddr, clientServerAddr, test.IntegrationMultiPartyManifestJSON, test.IntegrationMultiPartyManifestJSON)
 
 	cfg := framework.NewCoordinatorConfig()
 	defer cfg.Cleanup()
@@ -788,7 +781,7 @@ func TestShamirRecovery(t *testing.T) {
 	multiPartyRecoveryManifest.RecoveryKeys["recKey3"] = string(pubPEM)
 	recoveryMnf, err := json.Marshal(multiPartyRecoveryManifest)
 	require.NoError(err)
-	f := framework.New(t, *buildDir, simFlag, *noenclave, marbleTestAddr, meshServerAddr, clientServerAddr, string(recoveryMnf), string(recoveryMnf))
+	f := framework.New(t, *buildDir, *simulationMode, *noenclave, marbleTestAddr, meshServerAddr, clientServerAddr, string(recoveryMnf), string(recoveryMnf))
 	cfg := framework.NewCoordinatorConfig()
 	defer cfg.Cleanup()
 	cancelCoordinator := f.StartCoordinator(f.Ctx, cfg)
@@ -848,7 +841,7 @@ func TestShamirRecoveryEncryptedSecrets(t *testing.T) {
 	multiPartyRecoveryManifest.RecoveryKeys["recKey3"] = string(pubPEM)
 	recoveryMnf, err := json.Marshal(multiPartyRecoveryManifest)
 	require.NoError(err)
-	f := framework.New(t, *buildDir, simFlag, *noenclave, marbleTestAddr, meshServerAddr, clientServerAddr, string(recoveryMnf), string(recoveryMnf))
+	f := framework.New(t, *buildDir, *simulationMode, *noenclave, marbleTestAddr, meshServerAddr, clientServerAddr, string(recoveryMnf), string(recoveryMnf))
 	cfg := framework.NewCoordinatorConfig()
 	defer cfg.Cleanup()
 	cancelCoordinator := f.StartCoordinator(f.Ctx, cfg)
@@ -932,7 +925,7 @@ func TestRecoveryKeyChange(t *testing.T) {
 	updateMnfJSON, err := json.Marshal(updateMnf)
 	require.NoError(err)
 
-	f := framework.New(t, *buildDir, simFlag, *noenclave, marbleTestAddr, meshServerAddr, clientServerAddr, string(mnfJSON), string(updateMnfJSON))
+	f := framework.New(t, *buildDir, *simulationMode, *noenclave, marbleTestAddr, meshServerAddr, clientServerAddr, string(mnfJSON), string(updateMnfJSON))
 	f.UpdateManifest()
 
 	cfg := framework.NewCoordinatorConfig()
@@ -1018,7 +1011,7 @@ func TestMultiPartyManifestUpdate(t *testing.T) {
 
 	log.Println("Testing multi-party manifest update...")
 
-	f := framework.New(t, *buildDir, simFlag, *noenclave, marbleTestAddr, meshServerAddr, clientServerAddr, test.IntegrationMultiPartyManifestJSON, test.IntegrationMultiPartyUpdateJSON)
+	f := framework.New(t, *buildDir, *simulationMode, *noenclave, marbleTestAddr, meshServerAddr, clientServerAddr, test.IntegrationMultiPartyManifestJSON, test.IntegrationMultiPartyUpdateJSON)
 	f.UpdateManifest()
 
 	cfg := framework.NewCoordinatorConfig()
@@ -1089,7 +1082,7 @@ func TestRootSecretRotation(t *testing.T) {
 	updateMnfJSON, err := json.Marshal(updateMnf)
 	require.NoError(err)
 
-	f := framework.New(t, *buildDir, simFlag, *noenclave, marbleTestAddr, meshServerAddr, clientServerAddr, string(mnfJSON), string(updateMnfJSON))
+	f := framework.New(t, *buildDir, *simulationMode, *noenclave, marbleTestAddr, meshServerAddr, clientServerAddr, string(mnfJSON), string(updateMnfJSON))
 	f.UpdateManifest()
 	updateMnf.Packages["backend"] = f.TestManifest.Packages["backend"]
 
@@ -1250,7 +1243,7 @@ func TestRootSecretRotation(t *testing.T) {
 }
 
 func newFramework(t *testing.T) *framework.IntegrationTest {
-	f := framework.New(t, *buildDir, simFlag, *noenclave, marbleTestAddr, meshServerAddr, clientServerAddr, test.IntegrationManifestJSON, test.UpdateManifest)
+	f := framework.New(t, *buildDir, *simulationMode, *noenclave, marbleTestAddr, meshServerAddr, clientServerAddr, test.IntegrationManifestJSON, test.UpdateManifest)
 	f.UpdateManifest()
 	return f
 }

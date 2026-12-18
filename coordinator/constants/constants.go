@@ -54,11 +54,6 @@ const (
 	// SealDir is the coordinator's file location to store the sealed state.
 	SealDir = "EDG_COORDINATOR_SEAL_DIR"
 
-	// DevMode enables more verbose logging.
-	DevMode = "EDG_COORDINATOR_DEV_MODE"
-	// DevModeDefault is the default logging mode.
-	DevModeDefault = "0"
-
 	// DebugLogging enables debug logs.
 	DebugLogging = "EDG_DEBUG_LOGGING"
 	// DebugLoggingDefault is the default value to use when the [DebugLogging] env variable is not set.

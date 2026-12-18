@@ -43,7 +43,7 @@ func TestHSMSealing(t *testing.T) {
 	mnf, err := json.Marshal(hsmSealingManifest)
 	require.NoError(err)
 
-	f := framework.New(t, *buildDir, simFlag, *noenclave, marbleTestAddr, meshServerAddr, clientServerAddr, string(mnf), string(mnf))
+	f := framework.New(t, *buildDir, *simulationMode, *noenclave, marbleTestAddr, meshServerAddr, clientServerAddr, string(mnf), string(mnf))
 	cfg := framework.NewCoordinatorConfig([]string{
 		framework.MakeEnv(constants.EnvAzureHSMKeyName, "stub"),
 		framework.MakeEnv(constants.EnvAzureHSMKeyVersion, "stub"),
