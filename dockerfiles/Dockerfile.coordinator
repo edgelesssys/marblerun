@@ -47,7 +47,7 @@ COPY --from=build \
 COPY --from=build /mrbuild/marblerun /marblerun-ubuntu-22.04
 
 # Shared runtime for the Coordinator container images.
-FROM ubuntu:jammy-20261110 AS release-base
+FROM ubuntu:jammy-20261214.1 AS release-base
 ARG PSW_VERSION=2.30.101.1-jammy1
 ARG DCAP_VERSION=1.27.101.1-jammy1
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libcurl4 wget \
