@@ -102,6 +102,15 @@ func NewClient(host string, rootCert *x509.Certificate, clientCert *tls.Certific
 		tlsConfig.InsecureSkipVerify = true
 	} else {
 		tlsConfig.RootCAs.AddCert(rootCert)
+		tlsConfig.VerifyConnection = func(state tls.ConnectionState) error {
+			if len(state.PeerCertificates) == 0 {
+				return errors.New("missing Coordinator TLS certificate")
+			}
+			if !state.PeerCertificates[0].Equal(rootCert) {
+				return errors.New("Coordinator TLS certificate does not match the trusted Coordinator certificate")
+			}
+			return nil
+		}
 	}
 
 	client := &http.Client{
@@ -120,18 +129,29 @@ func NewClient(host string, rootCert *x509.Certificate, clientCert *tls.Certific
 // Query parameters can be provided as a list of strings, where each pair of strings is a key-value pair.
 // On success, the data field of the JSON response is returned.
 func (c *Client) Get(ctx context.Context, path string, body io.Reader, queryParameters ...string) ([]byte, error) {
+	data, _, err := c.GetWithCertChain(ctx, path, body, queryParameters...)
+	return data, err
+}
+
+// GetWithCertChain sends a GET request and returns the data field of the JSON response
+// together with the certificate chain presented by the server for that response.
+// The chain is in peer order, with the server certificate first, and may omit the root.
+// It is not verified when the client was created without a trusted root certificate.
+// If the response has no TLS state, the chain is nil.
+// Query parameters are provided as key-value pairs, as with Get.
+func (c *Client) GetWithCertChain(ctx context.Context, path string, body io.Reader, queryParameters ...string) ([]byte, []*x509.Certificate, error) {
 	if len(queryParameters)%2 != 0 {
-		return nil, errors.New("query parameters must be provided in pairs")
+		return nil, nil, errors.New("query parameters must be provided in pairs")
 	}
 	query := url.Values{}
-	for i := 0; i < len(queryParameters); i += 2 {
-		query.Add(queryParameters[i], queryParameters[i+1])
+	for i := range len(queryParameters) / 2 {
+		query.Add(queryParameters[2*i], queryParameters[2*i+1])
 	}
 
 	uri := url.URL{Scheme: "https", Host: c.host, Path: path, RawQuery: query.Encode()}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, uri.String(), body)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	return c.do(req)
@@ -149,18 +169,19 @@ func (c *Client) Post(ctx context.Context, path, contentType string, body io.Rea
 		req.Header.Set("Content-Type", contentType)
 	}
 
-	return c.do(req)
+	data, _, err := c.do(req)
+	return data, err
 }
 
-func (c *Client) do(req *http.Request) ([]byte, error) {
+func (c *Client) do(req *http.Request) ([]byte, []*x509.Certificate, error) {
 	resp, err := c.client.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer resp.Body.Close()
 	respBody, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	status := gjson.GetBytes(respBody, statusField).String()
@@ -169,13 +190,16 @@ func (c *Client) do(req *http.Request) ([]byte, error) {
 
 	switch resp.StatusCode {
 	case http.StatusOK:
-		// return data field of JSON response
-		return data, nil
+		var certChain []*x509.Certificate
+		if resp.TLS != nil {
+			certChain = resp.TLS.PeerCertificates
+		}
+		return data, certChain, nil
 	case http.StatusUnauthorized:
-		return nil, fmt.Errorf("%s %s: authorizing user: %s", req.Method, req.URL.String(), msg)
+		return nil, nil, fmt.Errorf("%s %s: authorizing user: %s", req.Method, req.URL.String(), msg)
 	case http.StatusMethodNotAllowed:
-		return nil, NewRequestFailedError(req.Method, req.URL.String(), resp.StatusCode, status, msg, data)
+		return nil, nil, NewRequestFailedError(req.Method, req.URL.String(), resp.StatusCode, status, msg, data)
 	default:
-		return nil, NewRequestFailedError(req.Method, req.URL.String(), resp.StatusCode, status, msg, data)
+		return nil, nil, NewRequestFailedError(req.Method, req.URL.String(), resp.StatusCode, status, msg, data)
 	}
 }
