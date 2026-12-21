@@ -138,13 +138,6 @@ func GetState(t *testing.T, txHandle transactionHandle) state.State {
 	})
 }
 
-// GetTLS returns the TLS config with the given name.
-func GetTLS(t *testing.T, txHandle transactionHandle, name string) manifest.TLStag {
-	return get(t, txHandle, func(tx wrapper.Wrapper) (manifest.TLStag, error) {
-		return tx.GetTLS(name)
-	})
-}
-
 // GetUpdateLog returns the update log.
 func GetUpdateLog(t *testing.T, txHandle transactionHandle) string {
 	return get(t, txHandle, func(tx wrapper.Wrapper) (string, error) {

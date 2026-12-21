@@ -220,7 +220,6 @@ Example request body:
     "Secrets": {},
     "Users": {},
     "Roles": {},
-    "TLS": {},
     "RecoveryKeys": {
         "recoveryKey1": "-----BEGIN PUBLIC KEY-----\nMIIBpTANBgk...",
         "recoveryKey2": "-----BEGIN PUBLIC KEY-----\nMIIBpTANBgk..."
@@ -1113,7 +1112,6 @@ Example request body:
     "Secrets": {},
     "Users": {},
     "Roles": {},
-    "TLS": {},
     "RecoveryKeys": {
         "recoveryKey1": "-----BEGIN PUBLIC KEY-----\nMIIBpTANBgk...",
         "recoveryKey2": "-----BEGIN PUBLIC KEY-----\nMIIBpTANBgk..."

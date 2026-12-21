@@ -120,10 +120,7 @@ const ManifestJSON = `{
 					"--first",
 					"serve"
 				]
-			},
-			"TLS": [
-				"web"
-			]
+			}
 		},
 		"backendOther": {
 			"Package": "backend",
@@ -135,11 +132,7 @@ const ManifestJSON = `{
 				"Argv": [
 					"serve"
 				]
-			},
-			"TLS": [
-				"web",
-				"anotherWeb"
-			]
+			}
 		},
 		"frontend": {
 			"Package": "frontend"
@@ -174,40 +167,6 @@ const ManifestJSON = `{
 				}
 			},
 			"ValidFor": 7
-		}
-	},
-	"TLS": {
-		"web": {
-			"Outgoing": [
-				{
-					"Port": "8080",
-					"Addr": "localhost"
-				},
-				{
-					"Port": "4242",
-					"Addr": "service.namespace"
-				}
-			],
-			"Incoming": [
-				{
-					"Port": "8080"
-				}
-			]
-		},
-		"anotherWeb": {
-			"Outgoing": [
-				{
-					"Port": "40000",
-					"Addr": "example.com"
-				}
-			],
-			"Incoming": [
-				{
-					"Port": "8080",
-					"Cert": "certShared",
-					"DisableClientAuth": true
-				}
-			]
 		}
 	},
 	"Config": {

@@ -1773,22 +1773,6 @@ func testManifest() manifest.Manifest {
 		RecoveryKeys: map[string]string{
 			"key": string(test.RecoveryPublicKeyOne),
 		},
-		TLS: map[string]manifest.TLStag{
-			"tls-tag": {
-				Outgoing: []manifest.TLSTagEntry{
-					{
-						Addr: "192.0.2.2",
-						Port: "443",
-					},
-				},
-				Incoming: []manifest.TLSTagEntry{
-					{
-						Addr: "192.0.2.3",
-						Port: "443",
-					},
-				},
-			},
-		},
 	}
 }
 

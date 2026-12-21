@@ -61,7 +61,7 @@ The "outside world" sees an intermediate certificate signed by the Coordinator's
 The Coordinator generates a unique leaf *Marble Certificate* and corresponding key pair using ECDSA with P384 for every Marble.
 The *Marble Root Certificate* signs the *Marble Certificate*.
 The *Marble Certificate* is provisioned to the Marble's enclave via the secure channel established during the [attestation procedure](../features/attestation.md).
-Depending on the Marble's runtime, the certificate can be used [manually](../workflows/add-service.md#make-your-service-use-the-provided-tls-credentials) or [automatically](../features/transparent-TLS.md) to establish mutually authenticated TLS connections.
+The certificate can be used to establish [mutually authenticated TLS connections](../workflows/add-service.md#make-your-service-use-the-provided-tls-credentials).
 
 ![PKI Certificate chain](../_media/cert-chain.svg)
 

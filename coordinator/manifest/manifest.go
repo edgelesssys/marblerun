@@ -17,14 +17,12 @@ import (
 	"fmt"
 	"os"
 	"slices"
-	"sort"
 	"strings"
 	"text/template"
 
 	"github.com/edgelesssys/marblerun/coordinator/constants"
 	"github.com/edgelesssys/marblerun/coordinator/quote"
 	"github.com/edgelesssys/marblerun/coordinator/user"
-	"github.com/edgelesssys/marblerun/util"
 	"go.uber.org/zap"
 )
 
@@ -69,10 +67,24 @@ type Manifest struct {
 	RecoveryKeys map[string]string
 	// Roles contains role definitions to manage permissions across the MarbleRun mesh
 	Roles map[string]Role
-	// TLS contains tags which can be assigned to Marbles to specify which connections should be elevated to TLS
-	TLS map[string]TLStag
 	// Config contains optional configuration for the Coordinator.
 	Config Config
+}
+
+// UnmarshalJSON unmarshals the manifest and fails if it contains legacy TTLS.
+func (m *Manifest) UnmarshalJSON(data []byte) error {
+	type manifestJSON Manifest
+	decoded := struct {
+		*manifestJSON
+		TLS map[string]json.RawMessage
+	}{manifestJSON: (*manifestJSON)(m)}
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return err
+	}
+	if len(decoded.TLS) != 0 {
+		return errors.New("manifest configures Transparent TLS, which isn't supported anymore")
+	}
+	return nil
 }
 
 // Config contains optional configuration for the Coordinator.
@@ -99,8 +111,6 @@ type Marble struct {
 	// Parameters contains lists for files, environment variables and commandline arguments that should be passed to the application.
 	// Placeholder variables are supported for specific assets of the marble's activation process.
 	Parameters Parameters
-	// TLS holds a list of tags which are specified in the manifest
-	TLS []string
 	// DisableSecretBinding causes the Coordinator to not include the Marble's name for secret derivation.
 	// Effectively, this enforces the same behavior of the Coordinator previous to version 1.6.0.
 	DisableSecretBinding bool
@@ -108,10 +118,6 @@ type Marble struct {
 
 // Equal returns true if two Marble definitions are equal.
 func (m Marble) Equal(other Marble) bool {
-	if !util.SliceEqualElements(m.TLS, other.TLS) {
-		return false
-	}
-
 	return m.Package == other.Package &&
 		m.MaxActivations == other.MaxActivations &&
 		m.Parameters.Equal(other.Parameters) &&
@@ -264,74 +270,6 @@ func (f *File) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// TLStag describes which entries should be used to determine the ttls connections of a marble.
-type TLStag struct {
-	// Outgoing holds a list of all outgoing addresses that should be elevated to TLS.
-	Outgoing []TLSTagEntry
-	// Incoming holds a list of all incoming addresses that should be elevated to TLS.
-	Incoming []TLSTagEntry
-}
-
-// Equal checks if two TLStags are equal.
-func (t TLStag) Equal(other TLStag) bool {
-	if len(t.Outgoing) != len(other.Outgoing) {
-		return false
-	}
-	if len(t.Incoming) != len(other.Incoming) {
-		return false
-	}
-
-	otherIncoming := make([]TLSTagEntry, len(other.Incoming))
-	copy(otherIncoming, other.Incoming)
-	otherOutgoing := make([]TLSTagEntry, len(other.Outgoing))
-	copy(otherOutgoing, other.Outgoing)
-	tOutgoing := make([]TLSTagEntry, len(t.Outgoing))
-	copy(tOutgoing, t.Outgoing)
-	tIncoming := make([]TLSTagEntry, len(t.Incoming))
-	copy(tIncoming, t.Incoming)
-
-	sortTLSTagEntries(otherIncoming)
-	sortTLSTagEntries(otherOutgoing)
-	sortTLSTagEntries(tIncoming)
-	sortTLSTagEntries(tOutgoing)
-
-	for i, tag := range tOutgoing {
-		if !tag.Equal(otherOutgoing[i]) {
-			return false
-		}
-	}
-	for i, tag := range tIncoming {
-		if !tag.Equal(otherIncoming[i]) {
-			return false
-		}
-	}
-
-	return true
-}
-
-func sortTLSTagEntries(entries []TLSTagEntry) {
-	sort.SliceStable(entries, func(i, j int) bool {
-		if entries[i].Addr == entries[j].Addr {
-			return entries[i].Port < entries[j].Port
-		}
-
-		return entries[i].Addr < entries[j].Addr
-	})
-}
-
-// TLSTagEntry describes one connection which should be elevated to ttls.
-type TLSTagEntry struct {
-	Port              string
-	Addr              string
-	Cert              string
-	DisableClientAuth bool
-}
-
-// Equal returns true if two TLSTagEntries are equal.
-func (t TLSTagEntry) Equal(other TLSTagEntry) bool {
-	return t.Addr == other.Addr && t.Port == other.Port && t.Cert == other.Cert && t.DisableClientAuth == other.DisableClientAuth
-}
-
 // User describes the attributes of a MarbleRun user.
 type User struct {
 	// Certificate is the TLS certificate used by the user for authentication.
@@ -389,38 +327,6 @@ func (m Manifest) Check(zaplogger *zap.Logger) error {
 				if err := warnOrFailForMissingValue(singlePackage.Debug, "SecurityVersion", marble.Package, zaplogger); err != nil {
 					return err
 				}
-			}
-		}
-		for _, tag := range marble.TLS {
-			if _, ok := m.TLS[tag]; !ok {
-				return fmt.Errorf("manifest misses TLS entry for %s", tag)
-			}
-		}
-	}
-	for key, TLStag := range m.TLS {
-		for _, entry := range TLStag.Incoming {
-			if entry.Port == "" {
-				return fmt.Errorf("manifest misses Port in TLS.Incoming.%s", key)
-			}
-			if entry.Cert != "" {
-				if _, ok := m.Secrets[entry.Cert]; !ok {
-					return fmt.Errorf("TLS.Incoming.%s references undefined secret %s", key, entry.Cert)
-				}
-				if !entry.DisableClientAuth {
-					return fmt.Errorf("TLS.Incoming.%s defines Cert but does not disable client authentication", key)
-				}
-			} else {
-				if entry.DisableClientAuth {
-					return fmt.Errorf("TLS.Incoming.%s disables client authentication", key)
-				}
-			}
-		}
-		for _, entry := range TLStag.Outgoing {
-			if entry.Addr == "" {
-				return fmt.Errorf("manifest misses Addr in TLS.Outgoing.%s", key)
-			}
-			if entry.Port == "" {
-				return fmt.Errorf("manifest misses Port in TLS.Outgoing.%s", key)
 			}
 		}
 	}
@@ -666,8 +572,7 @@ func (m Manifest) GenerateUsers() ([]*user.User, error) {
 func (m Manifest) IsUpdateManifest() bool {
 	return len(m.Infrastructures) == 0 && len(m.Marbles) == 0 &&
 		len(m.Users) == 0 && len(m.RecoveryKeys) == 0 &&
-		len(m.Roles) == 0 && len(m.Secrets) == 0 &&
-		len(m.TLS) == 0
+		len(m.Roles) == 0 && len(m.Secrets) == 0
 }
 
 // CheckUpdate checks if the manifest is consistent and only contains supported values.

@@ -317,23 +317,6 @@ func (s Wrapper) PutState(currState state.State) error {
 	return s.store.Put("state", rawState)
 }
 
-// GetTLS returns a named t-TLS config from store.
-func (s Wrapper) GetTLS(tagName string) (manifest.TLStag, error) {
-	var tag manifest.TLStag
-	err := s.get(request.TLS, tagName, &tag)
-	return tag, err
-}
-
-// PutTLS saves a t-TLS config to store.
-func (s Wrapper) PutTLS(tagName string, tag manifest.TLStag) error {
-	return s.put(request.TLS, tagName, tag)
-}
-
-// DeleteTLS deletes a TLS certificate from the store.
-func (s Wrapper) DeleteTLS(tagName string) error {
-	return s.store.Delete(strings.Join([]string{request.TLS, tagName}, ":"))
-}
-
 // GetUpdateLog returns the update log from store.
 func (s Wrapper) GetUpdateLog() (string, error) {
 	log, err := s.store.Get(request.UpdateLog)

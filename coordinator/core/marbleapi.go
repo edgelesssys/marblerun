@@ -15,8 +15,6 @@ import (
 	"crypto/rand"
 	"crypto/x509"
 	"crypto/x509/pkix"
-	"encoding/json"
-	"encoding/pem"
 	"errors"
 	"fmt"
 	"maps"
@@ -108,12 +106,6 @@ func (c *Core) Activate(ctx context.Context, req *rpc.ActivationReq) (res *rpc.A
 	if err != nil {
 		c.log.Error("Loading marble config failed", zap.Error(err))
 		return nil, status.Errorf(codes.Internal, "retrieving marble config: %s", err)
-	}
-
-	// add TTLS config to Env
-	if err := c.setTTLSConfig(txdata, &marble, authSecrets, secrets); err != nil {
-		c.log.Error("Couldn't create TTLS config", zap.Error(err))
-		return nil, status.Errorf(codes.Internal, "creating TTLS config: %s", err)
 	}
 
 	params, err := customizeParameters(marble.Parameters, authSecrets, secrets, previousSecrets)
@@ -466,81 +458,6 @@ func (c *Core) generateMarbleAuthSecrets(txdata storeGetter, req *rpc.Activation
 	return authSecrets, nil
 }
 
-func (c *Core) setTTLSConfig(txdata storeGetter, marble *manifest.Marble, specialSecrets manifest.ReservedSecrets, userSecrets map[string]manifest.Secret) error {
-	if len(marble.TLS) == 0 {
-		return nil
-	}
-
-	ttlsConf := make(map[string]map[string]map[string]map[string]interface{})
-	ttlsConf["tls"] = make(map[string]map[string]map[string]interface{})
-	ttlsConf["tls"]["Incoming"] = make(map[string]map[string]interface{})
-	ttlsConf["tls"]["Outgoing"] = make(map[string]map[string]interface{})
-
-	marbleRootCert, err := txdata.GetCertificate(constants.SKMarbleRootCert)
-	if err != nil {
-		return err
-	}
-
-	pemCaCert := pem.Block{Type: "CERTIFICATE", Bytes: marbleRootCert.Raw}
-	stringCaCert := string(pem.EncodeToMemory(&pemCaCert))
-
-	pemClientCert := pem.Block{Type: "CERTIFICATE", Bytes: specialSecrets.MarbleCert.Cert.Raw}
-	stringClientCert := string(pem.EncodeToMemory(&pemClientCert))
-
-	pemClientKey := pem.Block{Type: "PRIVATE KEY", Bytes: specialSecrets.MarbleCert.Private}
-	stringClientKey := string(pem.EncodeToMemory(&pemClientKey))
-
-	for _, tagName := range marble.TLS {
-		tag, err := txdata.GetTLS(tagName)
-		if err != nil {
-			return err
-		}
-		for _, entry := range tag.Outgoing {
-			connConf := make(map[string]interface{})
-			connConf["cacrt"] = stringCaCert
-			connConf["clicrt"] = stringClientCert
-			connConf["clikey"] = stringClientKey
-
-			ttlsConf["tls"]["Outgoing"][entry.Addr+":"+entry.Port] = connConf
-		}
-		for _, entry := range tag.Incoming {
-			connConf := make(map[string]interface{})
-
-			// use user-defined values if present
-			if entry.Cert != "" {
-				pemUserClientCert := pem.Block{Type: "CERTIFICATE", Bytes: userSecrets[entry.Cert].Cert.Raw}
-				stringUserClientCert := string(pem.EncodeToMemory(&pemUserClientCert))
-
-				pemUserClientKey := pem.Block{Type: "PRIVATE KEY", Bytes: userSecrets[entry.Cert].Private}
-				stringUserClientKey := string(pem.EncodeToMemory(&pemUserClientKey))
-
-				connConf["clicrt"] = stringUserClientCert
-				connConf["clikey"] = stringUserClientKey
-				connConf["clientAuth"] = !entry.DisableClientAuth
-				connConf["cacrt"] = stringCaCert
-			} else {
-				connConf["cacrt"] = stringCaCert
-				connConf["clicrt"] = stringClientCert
-				connConf["clikey"] = stringClientKey
-				connConf["clientAuth"] = true
-			}
-
-			ttlsConf["tls"]["Incoming"]["*:"+entry.Port] = connConf
-		}
-	}
-
-	ttlsConfJSON, err := json.Marshal(ttlsConf)
-	if err != nil {
-		return err
-	}
-	if marble.Parameters.Env == nil {
-		marble.Parameters.Env = make(map[string]manifest.File)
-	}
-	marble.Parameters.Env[globalconstants.EnvMarbleTTLSConfig] = manifest.File{Data: string(ttlsConfJSON), Encoding: "string"}
-
-	return nil
-}
-
 type storeGetter interface {
 	GetActivations(name string) (uint, error)
 	GetCertificate(name string) (*x509.Certificate, error)
@@ -555,5 +472,4 @@ type storeGetter interface {
 	GetSecretMap() (map[string]manifest.Secret, error)
 	GetPreviousSecretMap() (map[string]manifest.Secret, error)
 	GetSecret(name string) (manifest.Secret, error)
-	GetTLS(name string) (manifest.TLStag, error)
 }

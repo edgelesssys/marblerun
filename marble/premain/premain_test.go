@@ -14,7 +14,6 @@ import (
 
 	"github.com/edgelesssys/marblerun/coordinator/quote"
 	"github.com/edgelesssys/marblerun/coordinator/rpc"
-	"github.com/edgelesssys/marblerun/internal/constants"
 	"github.com/edgelesssys/marblerun/marble/config"
 	"github.com/google/uuid"
 	"github.com/spf13/afero"
@@ -146,10 +145,10 @@ func TestPreMain(t *testing.T) {
 
 		assert.Equal([]string{"not modified"}, os.Args)
 	}
-	{ // fail on empty TTLS config
+	{ // reject TTLS from an older Coordinator
 		parameters = &rpc.Parameters{
 			Env: map[string][]byte{
-				constants.EnvMarbleTTLSConfig: []byte(`{"tls":{}}`),
+				"MARBLE_TTLS_CONFIG": []byte(`{"tls":{"Incoming":{"*:443":{}}}}`),
 			},
 		}
 		activateError = nil
