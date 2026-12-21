@@ -52,10 +52,7 @@
                     "--first",
                     "serve"
                 ]
-            },
-            "TLS": [
-                "web"
-            ]
+            }
         },
         "backendOther": {
             "Package": "backend",
@@ -68,11 +65,7 @@
                     "./backend",
                     "serve"
                 ]
-            },
-            "TLS": [
-                "web",
-                "anotherWeb"
-            ]
+            }
         },
         "frontend": {
             "Package": "frontend"
@@ -214,36 +207,6 @@
             "Actions": [
                 "ReadSecret",
                 "WriteSecret"
-            ]
-        }
-    },
-    "TLS": {
-        "web": {
-            "Outgoing": [
-                {
-                    "Port": "8080",
-                    "Addr": "service.name"
-                }
-            ],
-            "Incoming": [
-                {
-                    "Port": "8443"
-                }
-            ]
-        },
-        "anotherWeb": {
-            "Outgoing": [
-                {
-                    "Port": "4433",
-                    "Addr": "10.111.37.164"
-                }
-            ],
-            "Incoming": [
-                {
-                    "Port": "8080",
-                    "Cert": "rsaShared",
-                    "DisableClientAuth": true
-                }
             ]
         }
     }

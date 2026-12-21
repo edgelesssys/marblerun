@@ -1,6 +1,6 @@
 # Defining a manifest
 
-The manifest is a simple JSON file that determines the key properties of your cluster: [`Packages`](#packages), [`Marbles`](#marbles), [`Secrets`](#secrets), [`Users`](#users), [`Roles`](#roles), [`RecoveryKeys`](#recoverykeys), [`TLS`](#tls), and [`Config`](#config).
+The manifest is a simple JSON file that determines the key properties of your cluster: [`Packages`](#packages), [`Marbles`](#marbles), [`Secrets`](#secrets), [`Users`](#users), [`Roles`](#roles), [`RecoveryKeys`](#recoverykeys), and [`Config`](#config).
 This article describes how to define these in your `manifest.json`.
 
 For a working example see the manifest of the [emojivoto demo](https://github.com/edgelesssys/emojivoto/blob/main/tools/manifest.json). See also the [sample and template manifests](https://github.com/edgelesssys/marblerun/tree/master/samples).
@@ -83,10 +83,7 @@ Marbles represent the actual services in your mesh. They're defined in the `Marb
                     "--first",
                     "serve"
                 ]
-            },
-            "TLS": [
-                "backendFirstTLS"
-            ]
+            }
         },
         "frontend": {
             "Package": "frontend",
@@ -96,17 +93,14 @@ Marbles represent the actual services in your mesh. They're defined in the `Marb
                     "MARBLE_CERT": "{{ pem .MarbleRun.MarbleCert.Cert }}",
                     "MARBLE_KEY": "{{ pem .MarbleRun.MarbleCert.Private }}"
                 }
-            },
-            "TLS": [
-                "frontendTLS1", "frontendTLS2"
-            ]
+            }
         }
     }
     //...
 }
 ```
 
-Each Marble corresponds to a [`Package`](#packages) and defines a set of optional [`TLS` Tags](#tls) and `Parameters`:
+Each Marble corresponds to a [`Package`](#packages) and defines optional `Parameters`:
 
 * `Files`: Files and their contents
 * `Env`: Environment variables
@@ -468,61 +462,6 @@ Add all public keys to the manifest:
     //...
 }
 ```
-
-## TLS
-
-:::note
-
-The Transparent TLS feature is currently only available for EGo and Edgeless RT Marbles. Gramine and Occlum aren't supported yet.
-
-:::
-
-The TLS entry holds a list of tags which can be used in a Marble's definition. Each tag can define multiple `Incoming` and `Outgoing` connections. To elevate the connection between two marbles to TLS, the client needs to set the server under `Outgoing` and the server needs to define its service under `Incoming`.
-
-Outgoing connections are defined by `Port` and `Addr`. For `Addr`, you can use both IP addresses and domains, e.g., the DNS names of other services.
-
-Incoming connections are defined by `Port`. For services used by external clients, you must disable client authentication by setting `DisableClientAuth` to `true` and set `Cert`. Use the name of a certificate defined in the [Secrets section](#secrets).
-
-```javascript
-{
-    //...
-    "TLS":
-    {
-        "frontendTLS1": {
-            "Outgoing": [
-                {
-                    "Port": "8080",
-                    "Addr": "service.name"
-                },
-                {
-                    "Port": "4443",
-                    "Addr": "10.111.37.164"
-                }
-            ],
-            "Incoming": [
-                {
-                    "Port": "8443"
-                },
-                {
-                    "Port": "8080",
-                    "Cert": "rsaCert",
-                    "DisableClientAuth": true
-                }
-            ]
-        },
-        "backendFirstTLS": {
-            // ...
-        }
-    }
-}
-```
-
-:::tip
-
-On startup, a Marble logs its effective TTLS policy.
-This helps to verify that the manifest configuration is applied as intended.
-
-:::
 
 ## Config
 

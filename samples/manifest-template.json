@@ -50,26 +50,6 @@
         }
     },
 
-    "TLS": {
-        "<TLSConfigName>": {
-            "Outgoing": [
-                {
-                    "Port": "",
-                    "Addr": ""
-                },
-                {
-                    "Port": "",
-                    "Addr": ""
-                }
-            ],
-            "Incoming": [
-                {
-                    "Port": ""
-                }
-            ]
-        }
-    },
-
     "RecoveryKeys": {
         "<KeyName>": ""
     }

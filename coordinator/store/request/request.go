@@ -23,7 +23,6 @@ const (
 	Secret             = "secret"
 	PreviousSecret     = "previousSecret"
 	State              = "state"
-	TLS                = "TLS"
 	User               = "user"
 	UpdateLog          = "updateLog"
 )

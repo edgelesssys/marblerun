@@ -15,7 +15,6 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"math/big"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -33,7 +32,6 @@ import (
 	"github.com/edgelesssys/marblerun/coordinator/store/request"
 	"github.com/edgelesssys/marblerun/coordinator/store/stdstore"
 	"github.com/edgelesssys/marblerun/coordinator/store/wrapper/testutil"
-	globalconstants "github.com/edgelesssys/marblerun/internal/constants"
 	"github.com/edgelesssys/marblerun/test"
 	"github.com/edgelesssys/marblerun/util"
 	"github.com/google/uuid"
@@ -378,47 +376,6 @@ func (ms *marbleSpawner) newMarble(t *testing.T, marbleType string, infraName st
 		}
 		ms.mutex.Unlock()
 	}
-
-	// Validate ttls conf
-	config := make(map[string]map[string]map[string]map[string]interface{})
-	configBytes := params.Env[globalconstants.EnvMarbleTTLSConfig]
-	switch marbleType {
-	case "backendFirst":
-		ms.assert.NoError(json.Unmarshal(configBytes, &config))
-
-		ms.assert.NotEqual(nil, config["tls"]["Outgoing"]["localhost:8080"]["cacrt"])
-		ms.assert.NotEqual(nil, config["tls"]["Outgoing"]["localhost:8080"]["clicrt"])
-		ms.assert.NotEqual(nil, config["tls"]["Outgoing"]["localhost:8080"]["clikey"])
-
-		ms.assert.NotEqual(nil, config["tls"]["Outgoing"]["service.namespace:4242"]["cacrt"])
-		ms.assert.NotEqual(nil, config["tls"]["Outgoing"]["service.namespace:4242"]["clicrt"])
-		ms.assert.NotEqual(nil, config["tls"]["Outgoing"]["service.namespace:4242"]["clikey"])
-
-		ms.assert.NotEqual(nil, config["tls"]["Incoming"]["*:8080"]["cacrt"])
-		ms.assert.NotEmpty(config["tls"]["Incoming"]["*:8080"]["clicrt"])
-		ms.assert.NotEmpty(config["tls"]["Incoming"]["*:8080"]["clikey"])
-		ms.assert.True(config["tls"]["Incoming"]["*:8080"]["clientAuth"].(bool))
-	case "backendOther":
-		ms.assert.NoError(json.Unmarshal(configBytes, &config))
-		ms.assert.NotEqual(nil, config["tls"]["Outgoing"]["localhost:8080"]["cacrt"])
-		ms.assert.NotEqual(nil, config["tls"]["Outgoing"]["localhost:8080"]["clicrt"])
-		ms.assert.NotEqual(nil, config["tls"]["Outgoing"]["localhost:8080"]["clikey"])
-
-		ms.assert.NotEqual(nil, config["tls"]["Outgoing"]["service.namespace:4242"]["cacrt"])
-		ms.assert.NotEqual(nil, config["tls"]["Outgoing"]["service.namespace:4242"]["clicrt"])
-		ms.assert.NotEqual(nil, config["tls"]["Outgoing"]["service.namespace:4242"]["clikey"])
-
-		ms.assert.NotEqual(nil, config["tls"]["Outgoing"]["example.com:40000"]["cacrt"])
-		ms.assert.NotEqual(nil, config["tls"]["Outgoing"]["example.com:40000"]["clicrt"])
-		ms.assert.NotEqual(nil, config["tls"]["Outgoing"]["example.com:40000"]["clikey"])
-
-		ms.assert.NotEqual(nil, config["tls"]["Incoming"]["*:8080"]["cacrt"])
-		ms.assert.NotEmpty(config["tls"]["Incoming"]["*:8080"]["clicrt"])
-		ms.assert.NotEmpty(config["tls"]["Incoming"]["*:8080"]["clikey"])
-		ms.assert.False(config["tls"]["Incoming"]["*:8080"]["clientAuth"].(bool))
-	default:
-		ms.assert.Empty(configBytes)
-	}
 }
 
 func (ms *marbleSpawner) newMarbleAsync(t *testing.T, marbleType string, infraName string, shouldSucceed bool) {
@@ -725,68 +682,6 @@ func TestActivateWithMissingParameters(t *testing.T) {
 	require.NoError(err)
 
 	spawner.shortMarbleActivation(t, "frontend", "Azure")
-}
-
-func TestActivateWithTTLSforMarbleWithoutEnvVars(t *testing.T) {
-	// Regression: TTLS config wasn't correctly set for marbles without env vars
-
-	assert := assert.New(t)
-	require := require.New(t)
-
-	log := zaptest.NewLogger(t)
-	validator := quote.NewMockValidator()
-	issuer := quote.NewMockIssuer()
-	store := stdstore.New(&seal.MockSealer{}, stubEnabler{}, afero.NewMemMapFs(), "", log)
-	coreServer, err := NewCore(nil, validator, issuer, store, recovery.New(store, log), log, nil, nil)
-	require.NoError(err)
-
-	clientAPI, err := clientapi.New(store, coreServer.recovery, coreServer, &distributor.Stub{}, stubEnabler{}, coreServer.log)
-	require.NoError(err)
-
-	_, err = clientAPI.SetManifest(context.Background(), []byte(`
-{
-    "Packages": {
-        "pkg": {
-            "UniqueID": "0"
-        }
-    },
-    "Marbles": {
-        "marble": {
-            "Package": "pkg",
-            "TLS": [
-                "tls"
-            ]
-        }
-    },
-    "TLS": {
-        "tls": {
-            "Incoming": [
-                {
-                    "Port": "2000"
-                }
-            ]
-        }
-    }
-}
-	`))
-	require.NoError(err)
-
-	cert, csr, _ := util.MustGenerateTestMarbleCredentials()
-	qu, err := issuer.Issue(cert.Raw)
-	require.NoError(err)
-	validator.AddValidQuote(qu, cert.Raw, quote.PackageProperties{UniqueID: "0"}, quote.InfrastructureProperties{})
-
-	ctx := peer.NewContext(context.Background(), &peer.Peer{
-		AuthInfo: credentials.TLSInfo{
-			State: tls.ConnectionState{
-				PeerCertificates: []*x509.Certificate{cert},
-			},
-		},
-	})
-
-	resp, err := coreServer.Activate(ctx, &rpc.ActivationReq{Quote: qu, CSR: csr, MarbleType: "marble", UUID: uuid.NewString()})
-	require.NoError(err)
-	assert.True(strings.HasPrefix(string(resp.Parameters.Env[globalconstants.EnvMarbleTTLSConfig]), `{"tls":{"Incoming":{"*:2000":{"cacrt":"-----BEGIN CERTIFICATE-----`))
 }
 
 func TestActivateWithoutStoredRootSecret(t *testing.T) {

@@ -133,7 +133,7 @@ func prepareGramine(hostfs afero.Fs) (string, error) {
 
 func prepareOcclum(hostfs afero.Fs) (string, error) {
 	// Run MarbleRun premain
-	if err := premain.PreMainEx(premain.OcclumQuoteIssuer{}, premain.ActivateRPCNoTTLS, hostfs, hostfs); err != nil {
+	if err := premain.PreMainEx(premain.OcclumQuoteIssuer{}, premain.ActivateRPC, hostfs, hostfs); err != nil {
 		return "", err
 	}
 

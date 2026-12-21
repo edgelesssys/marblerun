@@ -39,7 +39,6 @@ type Manifest struct {
 	Secrets      map[string]Secret            `json:"Secrets,omitempty"`
 	RecoveryKeys map[string]string            `json:"RecoveryKeys,omitempty"`
 	Roles        map[string]manifest.Role     `json:"Roles,omitempty"`
-	TLS          map[string]manifest.TLStag   `json:"TLS,omitempty"`
 	Config       manifest.Config              `json:"Config,omitzero"`
 }
 

@@ -438,11 +438,6 @@ func (a *ClientAPI) SetManifest(ctx context.Context, rawManifest []byte) (recove
 			return nil, fmt.Errorf("saving marble %q to store: %w", marbleName, err)
 		}
 	}
-	for tlsCfgName, tlsCfg := range mnf.TLS {
-		if err := txdata.PutTLS(tlsCfgName, tlsCfg); err != nil {
-			return nil, fmt.Errorf("saving TLS config %q to store: %w", tlsCfgName, err)
-		}
-	}
 	for _, user := range users {
 		if err := txdata.PutUser(user); err != nil {
 			return nil, fmt.Errorf("saving user %q to store: %w", user.Name(), err)

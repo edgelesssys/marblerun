@@ -13,9 +13,6 @@ const (
 	// LogFormatJSON indicates that logs should be formatted as JSON.
 	LogFormatJSON = "json"
 
-	// EnvMarbleTTLSConfig is the name of the environment variable used to pass the TTLS configuration to the Marble.
-	EnvMarbleTTLSConfig = "MARBLE_TTLS_CONFIG"
-
 	// MarbleEnvironmentCertificateChain contains the name of the environment variable holding a marble-specifc PEM encoded certificate.
 	MarbleEnvironmentCertificateChain = "MARBLE_PREDEFINED_MARBLE_CERTIFICATE_CHAIN"
 

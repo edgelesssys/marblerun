@@ -70,11 +70,6 @@ const sidebars = {
         },
         {
           type: 'doc',
-          label: 'Transparent TLS',
-          id: 'features/transparent-TLS',
-        },
-        {
-          type: 'doc',
           label: 'Kubernetes integration',
           id: 'features/kubernetes-integration',
         },

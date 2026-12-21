@@ -11,7 +11,6 @@ import (
 	"context"
 	"crypto/ecdsa"
 	"crypto/x509"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -114,7 +113,7 @@ func PreMain() error {
 		return err
 	}
 	enclavefs := afero.NewOsFs()
-	return PreMainEx(ertvalidator.NewERTIssuer(), activateRPC, hostfs, enclavefs)
+	return PreMainEx(ertvalidator.NewERTIssuer(), ActivateRPC, hostfs, enclavefs)
 }
 
 // PreMainEgo works similar to PreMain, but let's EGo's premain handle the in-enclave memory filesystem mounting.
@@ -123,7 +122,7 @@ func PreMain() error {
 func PreMainEgo() error {
 	hostfs := afero.NewBasePathFs(afero.NewOsFs(), filepath.Join(filepath.FromSlash("/edg"), "hostfs"))
 	enclavefs := afero.NewOsFs()
-	return PreMainEx(ertvalidator.NewERTIssuer(), activateRPC, hostfs, enclavefs)
+	return PreMainEx(ertvalidator.NewERTIssuer(), ActivateRPC, hostfs, enclavefs)
 }
 
 // PreMainMock mocks the quoting and file system handling in the PreMain routine for testing.
@@ -131,7 +130,7 @@ func PreMainEgo() error {
 //nolint:revive
 func PreMainMock() error {
 	hostfs := afero.NewOsFs()
-	return PreMainEx(quote.NewFailIssuer(), activateRPC, hostfs, hostfs)
+	return PreMainEx(quote.NewFailIssuer(), ActivateRPC, hostfs, hostfs)
 }
 
 // PreMainEx is like PreMain, but allows to customize the quoting and file system handling.
@@ -212,8 +211,8 @@ func PreMainEx(issuer quote.Issuer, activate ActivateFunc, hostfs, enclavefs afe
 		return err
 	}
 
-	if err := logTTLS(params.Env); err != nil {
-		return err
+	if _, ok := params.Env["MARBLE_TTLS_CONFIG"]; ok {
+		return errors.New("TTLS configured, which isn't supported anymore")
 	}
 	if err := applyParameters(params, enclavefs); err != nil {
 		return err
@@ -226,20 +225,8 @@ func PreMainEx(issuer quote.Issuer, activate ActivateFunc, hostfs, enclavefs afe
 // ActivateFunc is called by premain to activate the Marble and get its parameters.
 type ActivateFunc func(req *rpc.ActivationReq, coordAddr string, tlsCredentials credentials.TransportCredentials) (*rpc.Parameters, error)
 
-// ActivateRPCNoTTLS sends an activation request to the Coordinator. It fails if TTLS is configured.
-func ActivateRPCNoTTLS(req *rpc.ActivationReq, coordAddr string, tlsCredentials credentials.TransportCredentials) (*rpc.Parameters, error) {
-	params, err := activateRPC(req, coordAddr, tlsCredentials)
-	if err != nil {
-		return nil, err
-	}
-	if _, ok := params.Env[constants.EnvMarbleTTLSConfig]; ok {
-		return nil, errors.New("TTLS configured, but Marble runtime doesn't support TTLS")
-	}
-	return params, nil
-}
-
-// activateRPC sends an activation request to the Coordinator.
-func activateRPC(req *rpc.ActivationReq, coordAddr string, tlsCredentials credentials.TransportCredentials) (*rpc.Parameters, error) {
+// ActivateRPC sends an activation request to the Coordinator.
+func ActivateRPC(req *rpc.ActivationReq, coordAddr string, tlsCredentials credentials.TransportCredentials) (*rpc.Parameters, error) {
 	connection, err := grpc.NewClient(coordAddr, grpc.WithTransportCredentials(tlsCredentials))
 	if err != nil {
 		return nil, err
@@ -253,41 +240,6 @@ func activateRPC(req *rpc.ActivationReq, coordAddr string, tlsCredentials creden
 	}
 
 	return activationResp.GetParameters(), nil
-}
-
-func logTTLS(env map[string][]byte) error {
-	ttlsConfigJSON, ok := env[constants.EnvMarbleTTLSConfig]
-	if !ok {
-		log.Println("Not using TTLS")
-		return nil
-	}
-
-	var ttlsConfig map[string]map[string]map[string]map[string]interface{}
-	if err := json.Unmarshal(ttlsConfigJSON, &ttlsConfig); err != nil {
-		return fmt.Errorf("unmarshaling TTLS config: %w", err)
-	}
-	tls := ttlsConfig["tls"]
-	incoming := tls["Incoming"]
-	outgoing := tls["Outgoing"]
-	if len(incoming) == 0 && len(outgoing) == 0 {
-		return errors.New("TTLS config is empty")
-	}
-
-	log.Println("TTLS config")
-	if len(incoming) > 0 {
-		log.Println("  Incoming")
-		for k := range incoming {
-			log.Print("    ", k)
-		}
-	}
-	if len(outgoing) > 0 {
-		log.Println("  Outgoing")
-		for k := range outgoing {
-			log.Print("    ", k)
-		}
-	}
-
-	return nil
 }
 
 func applyParameters(params *rpc.Parameters, fs afero.Fs) error {

@@ -197,14 +197,6 @@ func (a *ClientAPI) updateApply(ctx context.Context, rawUpdateManifest []byte) (
 		return nil, fmt.Errorf("updating marbles: %w", err)
 	}
 
-	// Check tTLS tags against new tags
-	if err := updateManifestEntries(
-		wrapper, request.TLS, updateManifest.TLS,
-		wrapper.GetTLS, wrapper.PutTLS, wrapper.DeleteTLS,
-	); err != nil {
-		return nil, fmt.Errorf("updating TLS configs: %w", err)
-	}
-
 	// Check infrastructures against new infrastructures
 	if err := updateManifestEntries(
 		wrapper, request.Infrastructure, updateManifest.Infrastructures,
